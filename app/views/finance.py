@@ -17,6 +17,7 @@ from decimal import Decimal
 from django.http import JsonResponse
 from django.db import transaction
 import json
+import uuid
 from django.http import JsonResponse
 from django.core import serializers
 from django.views.decorators.csrf import csrf_exempt
@@ -1280,16 +1281,17 @@ def withdraw_list_one_com(request):
     s = '0'
     for r in commit:
         content_main = register_main.objects.select_related("course","ev").filter(register_id=r.register_id).first()
-        paymet = register_payment_items.objects.filter(register_id=r.register_id,rp_id=r.rpi_id).first()
+        paymet = register_payment_items.objects.select_related('rp').filter(register_id=r.register_id,rp_id=r.rpi_id).first()
         stage = commissionstages.objects.filter(stage_id=r.stage_id).first()
         if content_main is None or paymet is None or stage is None:
             continue  # ข้อมูลบิลไม่ครบ ข้ามรายการนี้แทนการ error ทั้งหน้า
 
 
         #### คำนวน ####
-        
-        getpricebill_before_vat = paymet.rpi_price_result
-        getpricebill_after_vat = (paymet.rpi_price_result * 7) / 107
+
+        base = com_base_amount(paymet)  # บิลมัดจำใช้ยอดจ่ายจริง
+        getpricebill_before_vat = base
+        getpricebill_after_vat = (base * 7) / 107
 
        
         after_vat_cal = getpricebill_before_vat - getpricebill_after_vat 
@@ -1307,7 +1309,7 @@ def withdraw_list_one_com(request):
 
     
        
-        r = {'rpi_price_result':paymet.rpi_price_result,'register_number':content_main.register_number,"course_name":content_main.course.course_name,'ev_generation':content_main.ev.ev_generation,'stage_name':stage.stage_name,'commission_rate':stage.commission_rate,"couse_name":content_main.course.course_name,"ev_date_start":content_main.ev.ev_date_start,"ev_date_end":content_main.ev.ev_date_end,'price_com':total,'getpricebill_after_vat':getpricebill_after_vat,'after_vat_cal':after_vat_cal}
+        r = {'rpi_price_result':paymet.rpi_price_result,'register_number':content_main.register_number,'rp_doc_number':paymet.rp.rp_doc_number,"course_name":content_main.course.course_name,'ev_generation':content_main.ev.ev_generation,'stage_name':stage.stage_name,'commission_rate':stage.commission_rate,"couse_name":content_main.course.course_name,"ev_date_start":content_main.ev.ev_date_start,"ev_date_end":content_main.ev.ev_date_end,'price_com':total,'getpricebill_after_vat':getpricebill_after_vat,'after_vat_cal':after_vat_cal}
         obj.append(r)
 
         d = Decimal(total_all)
@@ -1535,6 +1537,96 @@ def withdraw_list_one(request):
 
 
 
+def com_base_amount(item):
+    """ยอดที่ใช้คิดค่าคอมของรายการบิล (รวม VAT)
+    - บิลมัดจำ (Deposit): rpi_price_result เป็นราคาเต็มของคอร์ส -> ใช้ยอดที่จ่ายจริง rpi_pay
+      ส่วนที่เหลือไปคิดค่าคอมตอนชำระบิลค้างชำระ (Deposit2) รวมกันแล้วเท่าราคาคอร์ส
+    - ประเภทอื่น: rpi_price_result"""
+    if item.type_payment == 'Deposit':
+        return item.rpi_pay
+    return item.rpi_price_result
+
+
+# ค่าคอมบิลมัดจำที่ตั้งเบิกจากราคาเต็มก่อนวันนี้ ถือว่าจ่ายไปแล้ว ไม่แก้ (บิลที่ 2 ไม่มีค่าคอม กันจ่ายซ้ำ)
+# ตั้งแต่วันนี้ แยกค่าคอมตามบิลเสมอ (ผู้ใช้กำหนด: เริ่มรอบ พ.ย. 69 รอบ 1-20)
+SPLIT_COM_FROM = datetime.date(2026, 11, 1)
+
+
+def recalc_com_income(w, base):
+    """คำนวณรายการเบิกค่าคอม (com_income_setting) ใหม่จากยอด base (รวม VAT) สูตรเดียวกับ create_com_income"""
+    fact = fact_commission.objects.filter(commit_id=w.com_id).first()
+    stage = commissionstages.objects.filter(stage_id=fact.stage_id).first() if fact else None
+    if stage is None:
+        return False
+    after_vat_cal = base - (base * 7) / 107
+    total = Decimal(after_vat_cal) * Decimal(stage.commission_rate / 100)
+    taxaum = total * Decimal(w.tax or 0) / 100
+    w.tis_com_before_vat = base
+    w.tis_com_after_vat = after_vat_cal
+    w.tis_com_before_tax = total
+    w.tis_com_after_tax = total - taxaum
+    w.upd_date = dateTimeNow()
+    w.save(update_fields=['tis_com_before_vat', 'tis_com_after_vat', 'tis_com_before_tax',
+                          'tis_com_after_tax', 'upd_date'])
+    return True
+
+
+DEPOSIT_FULL_PAID = -1  # ค่าคืนของ copy_deposit_commission: บิลมัดจำได้ค่าคอมเต็มจำนวนไปแล้ว บิลที่ 2 ห้ามมีค่าคอม
+
+
+def copy_deposit_commission(register_id, new_rp_id, copy=True):
+    """บิลค้างชำระ (Deposit2) เทียบกับบิลมัดจำ (Deposit)
+    - ค่าคอมบิลมัดจำตั้งเบิกจากราคาเต็มตั้งแต่ SPLIT_COM_FROM -> คำนวณใหม่จากยอดจ่ายจริง (แยกตามบิล)
+    - ค่าคอมบิลมัดจำตั้งเบิกจากราคาเต็มก่อน SPLIT_COM_FROM (จ่ายไปแล้ว) -> ตั้งประเภทค่าคอมให้บิลนี้ ไม่สร้างค่าคอม
+      คืน DEPOSIT_FULL_PAID
+    - copy=True: สร้างประเภทค่าคอม + ค่าคอมแต่ละ stage (ผู้รับเดิม) ตามบิลมัดจำ
+      copy=False: ไม่สร้าง ให้คนออกบิลกำหนดค่าคอมเองที่ finance/sale/commission
+    ข้าม (คืน 0) ถ้าไม่ใช่บิลเงินสด / หลักสูตรไม่มีค่าคอม / บิลยอด 0 / บิลนี้มีค่าคอมแล้ว / บิลมัดจำยังไม่มีค่าคอม
+    คืนจำนวนรายการค่าคอมที่สร้าง"""
+    reg_hex = uuid.UUID(str(register_id)).hex
+    reg = register_main.objects.select_related('course').filter(register_id=reg_hex).first()
+    if reg is None or reg.pay_type != 1 or (reg.course_id and reg.course.has_commission == 0):
+        return 0
+    if fact_commission.objects.filter(register_id=reg_hex, rpi_id=new_rp_id).exists():
+        return 0
+    new_item = register_payment_items.objects.filter(rp_id=new_rp_id).first()
+    if new_item is None or (new_item.rpi_price_result or 0) <= 0:
+        return 0  # บิลยอด 0 ไม่มีค่าคอม
+
+    dep_item = register_payment_items.objects.select_related('rp').filter(
+        register_id=reg_hex, type_payment='Deposit').order_by('-rp_id').first()
+    if dep_item is None or dep_item.rp.commit_head == 0:
+        return 0
+    dep_rows = list(fact_commission.objects.filter(register_id=reg_hex, rpi_id=dep_item.rp_id).order_by('stage_id'))
+    if not dep_rows:
+        return 0
+
+    full_rows = list(com_income_setting.objects.filter(
+        com_id__in=[r.commit_id for r in dep_rows],
+        tis_com_before_vat__gt=float(dep_item.rpi_pay) + 0.01,
+    ).exclude(status='C'))
+    # รายการเบิกบิลมัดจำที่ตั้งเบิกจากราคาเต็ม ตั้งแต่ SPLIT_COM_FROM (ยังไม่จ่าย) -> คำนวณใหม่จากยอดจ่ายจริง แล้วแยกค่าคอมตามบิล
+    if full_rows and all(w.crt_date.date() >= SPLIT_COM_FROM for w in full_rows):
+        for w in full_rows:
+            recalc_com_income(w, dep_item.rpi_pay)
+        full_rows = []
+    if full_rows:
+        # ได้ค่าคอมครบแล้วจากบิลมัดจำ: ตั้งประเภทค่าคอมไว้ (ไม่ติดล็อค / ไม่ให้เลือกประเภทซ้ำในหน้า commission)
+        # แต่ไม่สร้างรายการค่าคอม กันจ่ายซ้ำ
+        register_payment.objects.filter(rp_id=new_rp_id).update(commit_head=dep_item.rp.commit_head)
+        return DEPOSIT_FULL_PAID
+    if not copy:
+        return 0
+
+    register_payment.objects.filter(rp_id=new_rp_id).update(commit_head=dep_item.rp.commit_head)
+    fact_commission.objects.bulk_create([
+        fact_commission(register_id=reg_hex, stage_id=r.stage_id, user_id=r.user_id,
+                        rpi_id=new_rp_id, status='N', com_head_id=r.com_head_id)
+        for r in dep_rows
+    ])
+    return len(dep_rows)
+
+
 def _cash_commissions_pending(user_id):
     """ค่าคอมที่ยังไม่เบิก (status N) ของ user ที่มาจากบิลเงินสด (register_main.pay_type = 1)"""
     import uuid
@@ -1576,8 +1668,9 @@ def create_com_income(rows):
             continue  # ข้อมูลไม่ครบ ไม่เบิก และไม่เปลี่ยนสถานะ
 
         #### คำนวน ####
-        getpricebill_before_vat = paymet.rpi_price_result  #### ก่อน vat ####
-        getpricebill_after_vat = (paymet.rpi_price_result * 7) / 107   #### ค่า vat 7% ####
+        base = com_base_amount(paymet)  # บิลมัดจำใช้ยอดจ่ายจริง
+        getpricebill_before_vat = base  #### ก่อน vat ####
+        getpricebill_after_vat = (base * 7) / 107   #### ค่า vat 7% ####
         after_vat_cal = getpricebill_before_vat - getpricebill_after_vat  #### ยอดเงินหักvat ####
         getcom = ((stage.commission_rate) / 100 ) #### แปลงrate ####
         total = Decimal(after_vat_cal) * Decimal(getcom) #### ค่าคอมตาม rate ####
@@ -1716,7 +1809,12 @@ def withdraw_list_pay(request, register_id):
    
     content_regist = register_main.objects.select_related(
         "seller", "ev").prefetch_related("student_register").get(register_id=register_id)
-    
+
+    # ชำระบิลที่ 2 แล้ว (ค้างชำระมีแค่ 2 บิล) -> ไม่ให้ชำระซ้ำ
+    if content_regist.orderstatus == 'Completed':
+        messages.warning(request, "ใบสมัครนี้ชำระครบแล้ว")
+        return redirect("/finance/overduepayment/" + str(register_id))
+
     des_bill = desciption_bill.objects.all().order_by('seq')
     regbyev = register_main.objects.filter(ev_id=content_regist.ev_id)
     total_rq_quta = 0
@@ -2128,8 +2226,15 @@ def payment_pay_deposit(request):
         type_payment=type_payment
     )
 
-    
-        
+    # บิลค้างชำระ: ไม่สร้างค่าคอมอัตโนมัติ ให้คนออกบิลกำหนดค่าคอมเอง (ปุ่ม "กำหนดค่าคอม" หน้า finance/overduepayment)
+    # เช็คแค่กรณีบิลมัดจำได้ค่าคอมเต็มไปแล้ว -> ตั้งประเภทไว้ ไม่ต้องกำหนด (กันจ่ายซ้ำ)
+    if type_payment == 'Deposit2':
+        try:
+            if copy_deposit_commission(register_id, object.rp_id, copy=False) != DEPOSIT_FULL_PAID:
+                messages.warning(request, f"กรุณากำหนดค่าคอมของบิล {rp_doc_number}")
+        except Exception as e:
+            print('copy_deposit_commission error', register_id, e)
+
     # com = commissionstages.objects.all()
     # for coms in com:
     #     dtaf = fact_commission.objects.create( 

@@ -598,13 +598,14 @@ def data_bill_com(request):
        
         customer_list = customers.objects.select_related('register').filter(
             register_id=r.register_id).first()
-        
-        payment = register_payment.objects.filter(register=r.register.register_id).first()
-        payment_i = register_payment_items.objects.filter(register=r.register.register_id).first()
-        
+
+        # ใช้บิลของแถวนี้เอง (1 ใบสมัครมีหลายบิลได้ เช่น Deposit + Deposit2) ไม่ใช่บิลแรกของใบสมัคร
+        payment = r
+        payment_i = register_payment_items.objects.filter(rp_id=r.rp_id).first()
+
         # customer_list = customers.objects.select_related('register').filter(
         #     register_id=r.register_id).first()
-        
+
         # total_payment = register_payment.objects.filter(
         #     register_id=r.register_id).count()
         # course_list = course_event.objects.select_related(
@@ -619,12 +620,12 @@ def data_bill_com(request):
         if r.register.customer_type == 1:
             cus_type = 'บุคคล'
         else:
-            cus_type = 'บริษัท'    
-    
+            cus_type = 'บริษัท'
+
 
         uuid_without_dashes = str(r.register.register_id).replace('-', '')
-        
-         
+
+
         seller = User.objects.filter(pk=r.register.seller_id).first()
 
         namessell = (seller.first_name + '-' + seller.last_name) if seller else '-'
@@ -660,8 +661,21 @@ def type_bill_com(request):
         return JsonResponse({'status': 'no_commission',
                              'message': 'หลักสูตรนี้ตั้งว่าไม่มีค่าคอม ไม่สามารถกำหนดค่าคอมได้'}, status=400)
 
-    content_approve = register_payment.objects.filter(register_id=register_id)
+    # บิลค้างชำระ (Deposit2) ที่บิลมัดจำได้ค่าคอมเต็มจำนวนไปแล้ว -> ห้ามสร้างค่าคอม (กันจ่ายซ้ำ)
+    # (และคำนวณค่าคอมบิลมัดจำใหม่จากยอดจ่ายจริง ถ้าอยู่ในช่วงที่แยกค่าคอมตามบิล)
+    if register_payment_items.objects.filter(rp_id=rps_id, type_payment='Deposit2').exists():
+        from .finance import copy_deposit_commission, DEPOSIT_FULL_PAID
+        if copy_deposit_commission(register_id, rps_id, copy=False) == DEPOSIT_FULL_PAID:
+            return JsonResponse({'status': 'no_commission',
+                                 'message': 'ค่าคอมของใบสมัครนี้คิดเต็มจำนวนไปแล้วที่บิลมัดจำ บิลนี้ไม่มีค่าคอมเพิ่ม'}, status=400)
+
+    # กำหนดเฉพาะบิลนี้ (rp_id) ไม่กระทบบิลอื่นของใบสมัครเดียวกัน เช่น บิลมัดจำ Deposit กับบิลค้างชำระ Deposit2
+    content_approve = register_payment.objects.filter(register_id=register_id, rp_id=rps_id)
     content_approve.update(commit_head=commit_headdaa)
+
+    # กดซ้ำ -> ไม่สร้างค่าคอมซ้ำ
+    if fact_commission.objects.filter(register_id=register_id, rpi_id=rps_id).exists():
+        return JsonResponse(obj, safe=False)
 
     last_entry = commissionstages.objects.filter(com_head_id=commit_headdaa)
     for r in last_entry:
@@ -734,7 +748,10 @@ def data_com(request):
     if bbbb.commit_head > 0:
         
         obj = []
-        content = fact_commission.objects.filter(register_id=register_id).order_by("stage_id")
+        # เฉพาะค่าคอมของบิลนี้ (fact_commission.rpi_id เก็บ rp_id) ข้อมูลเก่าที่ rpi_id ว่างยังแสดงตามใบสมัคร
+        from django.db.models import Q
+        content = fact_commission.objects.filter(register_id=register_id).filter(
+            Q(rpi_id=rp_id) | Q(rpi_id__isnull=True)).order_by("stage_id")
         for r in content:
             print(r)
             s_name = 'ยังไม่ยืนยัน'
@@ -744,8 +761,11 @@ def data_com(request):
                 s_name = 'ยืนยันแล้ว'
             res = {'commit_id':r.commit_id,'stage_id':r.stage_id,'user_id':r.user_id,'register_id':r.register_id,'stages_name':stages.stage_name,'rates':stages.commission_rate,'s_name':s_name}
             obj.append(res)
-    else :  
+    else :
         obj = []
+
+    if not obj:
+        obj = [{'notice': _com_empty_reason(register_id, bbbb)}]
  
     
 
@@ -753,6 +773,27 @@ def data_com(request):
 
     return JsonResponse(obj,safe=False)
 
+
+
+def _com_empty_reason(register_id, bill):
+    """ข้อความอธิบายใน popup กำหนดค่าคอม เมื่อบิลนี้ไม่มีรายการค่าคอม"""
+    from ..models import com_income_setting
+    if bill.commit_head == 0:
+        return 'บิลนี้ยังไม่ได้เลือกประเภทค่าคอม'
+    item = register_payment_items.objects.filter(rp_id=bill.rp_id).first()
+    if item is not None and item.type_payment == 'Deposit2':
+        dep = register_payment_items.objects.select_related('rp').filter(
+            register_id=bill.register_id, type_payment='Deposit').order_by('-rp_id').first()
+        if dep is not None:
+            dep_ids = list(fact_commission.objects.filter(
+                register_id=register_id, rpi_id=dep.rp_id).values_list('commit_id', flat=True))
+            wd = com_income_setting.objects.filter(com_id__in=dep_ids).exclude(status='C').order_by('-tis_com_before_vat').first()
+            if wd is not None and wd.tis_com_before_vat > (dep.rpi_pay or 0) + 0.01:
+                return (f'ค่าคอมของใบสมัครนี้คิดเต็มจำนวนไปแล้วที่บิลมัดจำ {dep.rp.rp_doc_number} '
+                        f'(ฐาน {wd.tis_com_before_vat:,.2f} บาท) บิลนี้จึงไม่มีค่าคอมเพิ่ม')
+            if not dep_ids:
+                return f'บิลมัดจำ {dep.rp.rp_doc_number} ยังไม่ได้กำหนดค่าคอม'
+    return 'ยังไม่มีรายการค่าคอมของบิลนี้'
 
 
 @csrf_exempt

@@ -147,6 +147,13 @@ if (existingModal) {
      var statusOptions = await populateTable();
      var $tableBody = $('#json-table-body-rate');
 
+     // ไม่มีรายการค่าคอม: แสดงเหตุผลแทนตารางว่าง
+     if (data.length === 1 && data[0].notice) {
+        $tableBody.append($('<tr>').append(
+          $('<td colspan="5" class="text-center text-danger py-3">').text(data[0].notice)));
+        return;
+     }
+
      data.forEach((item, index) => {
                 var $row = $('<tr>');
                     $row.append($('<td>').text(index + 1));

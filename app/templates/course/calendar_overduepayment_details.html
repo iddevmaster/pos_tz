@@ -380,6 +380,7 @@ console.log(id)
       </div>
 
 
+      {% if getorder.orderstatus != 'Completed' %}
       <div class="info-row">
         <span class="info-label">
          <button
@@ -389,8 +390,9 @@ console.log(id)
                   <span class="d-none d-sm-block"  onclick="window.location.href='/finance/pay/{{ register_id }}'">ชำระบิล</span>
                 </button>
         </span>
-       
+
       </div>
+      {% endif %}
 
 
     </div>
@@ -520,6 +522,16 @@ console.log(id)
                 >
                   <span class="d-none d-sm-block"  onclick="window.location.href='/register/print/{{ getpayments.rp.rp_id }}'">PDF</span>
                 </button>
+         {% if getorder.pay_type == 1 and getorder.course.has_commission != 0 %}
+         {# กำหนดค่าคอมของบิลนี้ ที่หน้า finance/sale/commission (ค้นหาเลขบิลให้อัตโนมัติ) #}
+         <button
+                  type="button"
+                  class="btn {% if getpayments.rp.commit_head == 0 %}btn-danger{% else %}btn-success{% endif %} ms-2"
+                  onclick="window.location.href='/finance/sale/commission?doc={{ getpayments.rp.rp_doc_number|urlencode }}'"
+                >
+                  {% if getpayments.rp.commit_head == 0 %}กำหนดค่าคอม{% else %}ค่าคอม (กำหนดแล้ว){% endif %}
+                </button>
+         {% endif %}
         </span>
        
       </div>
