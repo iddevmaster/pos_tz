@@ -40,6 +40,8 @@
     .note { position: relative; min-height: 130px; padding: 8px 10px; border-right: 1px solid #888; }
     .note p { margin: 3px 0; }
     .note-stamp { position: absolute; top: 18px; right: 65px; width: 105px; max-height: 60px; object-fit: contain; }
+    /* หมายเหตุยาวจนทับตรา (เช็คด้วย JS ตอนโหลด) -> ย้ายตราลงไปต่อท้ายข้อความ */
+    .note.stamp-bottom .note-stamp { position: static; display: block; margin: 6px 55px 0 auto; }
     .totals { width: 100%; align-self: start; }
     .totals td { height: 28px; padding: 5px 8px; border-bottom: 1px solid #ccc; }
     .totals td:last-child { text-align: right; white-space: nowrap; }
@@ -127,7 +129,25 @@
   (function () {
     var amount = '{{ rpi_price_default }}';
     if (typeof ArabicNumberToText === 'function') document.getElementById('result').textContent = ArabicNumberToText(amount);
-    window.addEventListener('load', function () { window.print(); });
+    // ถ้าข้อความหมายเหตุบรรทัดไหนทับตำแหน่งตราเดิม ให้ย้ายตราลงไปข้างล่าง (สั้นๆ ไม่ทับ อยู่ที่เดิม)
+    function placeStamp() {
+      var note = document.querySelector('.note'), stamp = note && note.querySelector('.note-stamp');
+      if (!stamp) return;
+      var s = stamp.getBoundingClientRect(), range = document.createRange();
+      var parts = note.querySelectorAll('b, p');
+      for (var i = 0; i < parts.length; i++) {
+        range.selectNodeContents(parts[i]);
+        var rects = range.getClientRects();
+        for (var j = 0; j < rects.length; j++) {
+          var r = rects[j];
+          if (r.width && r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top) {
+            note.classList.add('stamp-bottom');
+            return;
+          }
+        }
+      }
+    }
+    window.addEventListener('load', function () { placeStamp(); window.print(); });
   }());
 </script>
 </body>

@@ -352,6 +352,16 @@ SALE_USER_GROUPS = {
 }
 
 
+def is_sale_admin(user):
+    """admin = is_staff หรืออยู่กลุ่มผู้ใช้ "ผู้ดูแลระบบ" (user_detail.cm)"""
+    if user is None or not user.is_authenticated:
+        return False
+    if user.is_staff:
+        return True
+    from app.models import user_detail
+    return user_detail.objects.filter(user_id=user.id, cm__cm_name=SALE_ADMIN_GROUP_NAME).exists()
+
+
 def user_sale_perms(request):
     """คืน set ของสิทธิ์เปิดการขายที่ user มี (cache ไว้ใน request ไม่ query ซ้ำ)"""
     cached = getattr(request, '_sale_perms', None)

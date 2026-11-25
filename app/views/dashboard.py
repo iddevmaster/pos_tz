@@ -3,7 +3,10 @@ from datetime import date
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
+from django.contrib.auth.models import User
+
 from ..constant import defaultTitle, thai_months
+from ..functions import is_sale_admin
 from ..models import register_main, register_payment, register_payment_items
 from .user import _menu_context
 
@@ -46,16 +49,29 @@ def _bill_totals(regs):
 @login_required(login_url='/login')
 def my_sales(request):
     """สรุปยอดขายของตัวเอง (register_main.seller = user)
-    เป็นหน้าแรกของคนที่ไม่มีสิทธิ์เปิดการขาย และเปิดดูได้ทุกคน"""
+    เป็นหน้าแรกของคนที่ไม่มีสิทธิ์เปิดการขาย และเปิดดูได้ทุกคน
+    กลุ่มผู้ดูแลระบบ: เห็นยอดขายของทุกคน และเลือกดูรายคนได้ (?seller=<user_id>)"""
     user_id = request.user.id
     year, month = _month_arg(request.GET.get('month'))
     today = date.today()
 
-    mine = register_main.objects.filter(seller_id=user_id)
+    is_admin = is_sale_admin(request.user)
+    seller_options, seller_value = [], ''
+    if is_admin:
+        mine = register_main.objects.all()
+        seller_options = list(User.objects.filter(
+            id__in=register_main.objects.values('seller_id')).order_by('first_name', 'last_name'))
+        seller_value = request.GET.get('seller') or ''
+        if seller_value.isdigit():
+            mine = mine.filter(seller_id=int(seller_value))
+        else:
+            seller_value = ''
+    else:
+        mine = register_main.objects.filter(seller_id=user_id)
 
     # ---- เดือนที่เลือก ----
     month_regs = list(mine.filter(crt_date__year=year, crt_date__month=month)
-                      .select_related('course').order_by('-crt_date'))
+                      .select_related('course', 'seller').order_by('-crt_date'))
     confirmed = [r for r in month_regs if r.status == 'Y']
     totals = _bill_totals([r.register_id for r in confirmed])
 
@@ -123,7 +139,8 @@ def my_sales(request):
         rp = info.get('payment') or doc_rp.get(r.register_id)
         # แสดงเฉพาะบิลที่สมบูรณ์ (ทั้งเงินสด/เครดิต): ต้องมีสถานะ และมีใบเสร็จ/เลขที่เอกสารแล้ว
         # ที่ลงทะเบียนค้างไว้แต่ยังไม่บันทึกบิล (status ว่าง ไม่มี register_payment) ไม่ต้องแสดง
-        if not r.status or not rp or not rp.rp_doc_number:
+        # แสดงเฉพาะบิลที่ยืนยันแล้ว (status Y) ไม่เอาใบเสนอราคาที่รออนุมัติ
+        if r.status != 'Y' or not rp or not rp.rp_doc_number:
             continue
         is_event = r.is_event != 'N'
         bills.append({
@@ -137,6 +154,9 @@ def my_sales(request):
     context = {
         'title': defaultTitle,
         'listMenuPermission': _menu_context(user_id),
+        'is_admin': is_admin,
+        'seller_options': seller_options,
+        'seller_value': seller_value,
         'month_value': '%04d-%02d' % (year, month),
         'month_label': '%s %d' % (thai_months[month - 1], year + 543),
         'is_current_month': (year, month) == (today.year, today.month),

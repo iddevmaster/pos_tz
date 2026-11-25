@@ -23,14 +23,29 @@
 
 <div class="row">
   <div class="col-12 col-md-6 order-md-1 order-last">
+    {% if is_admin %}
+    <h3>สรุปยอดขาย</h3>
+    <p class="text-subtitle text-muted mb-0">
+      {% if seller_value %}{% for s in seller_options %}{% if s.id|stringformat:"d" == seller_value %}{{ s.first_name }} {{ s.last_name }}{% endif %}{% endfor %}{% else %}พนักงานขายทั้งหมด{% endif %}
+      · {{ month_label }}</p>
+    {% else %}
     <h3>สรุปยอดขายของฉัน</h3>
     <p class="text-subtitle text-muted mb-0">{{ request.user.first_name }} {{ request.user.last_name }} · {{ month_label }}</p>
+    {% endif %}
   </div>
   <div class="col-12 col-md-6 order-md-2 order-first">
     <form method="get" class="d-flex gap-2 justify-content-md-end mb-3 flex-wrap">
+      {% if is_admin %}
+      <select name="seller" class="form-select" style="max-width: 220px" onchange="this.form.submit()">
+        <option value="">พนักงานขายทั้งหมด</option>
+        {% for s in seller_options %}
+        <option value="{{ s.id }}" {% if s.id|stringformat:"d" == seller_value %}selected{% endif %}>{{ s.first_name }} {{ s.last_name }}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
       <input type="month" name="month" value="{{ month_value }}" class="form-control" style="max-width: 190px" onchange="this.form.submit()" />
       {% if not is_current_month %}
-      <a href="/my-sales" class="btn btn-light">เดือนนี้</a>
+      <a href="/my-sales{% if seller_value %}?seller={{ seller_value }}{% endif %}" class="btn btn-light">เดือนนี้</a>
       {% endif %}
       {% if can_sale_event %}
       <a href="/" class="btn btn-primary"><i class="bi bi-plus-lg"></i> เปิดการขาย</a>
@@ -152,13 +167,13 @@
 
   <!-- รายการบิล -->
   <div class="card">
-    <div class="card-header"><h5 class="mb-0">บิลของฉันเดือนนี้ ({{ bills|length }})</h5></div>
+    <div class="card-header"><h5 class="mb-0">{% if is_admin %}บิลเดือนนี้{% else %}บิลของฉันเดือนนี้{% endif %} ({{ bills|length }})</h5></div>
     <div class="card-body">
       {% if bills %}
       <div class="table-responsive">
         <table class="table table-hover mb-0">
           <thead>
-            <tr><th>วันที่</th><th>เลขที่ลงทะเบียน</th><th>เลขที่เอกสาร</th><th>ลูกค้า</th><th>หลักสูตร</th><th>ประเภท</th><th>สถานะ</th><th class="text-end">ยอดสุทธิ</th></tr>
+            <tr><th>วันที่</th><th>เลขที่ลงทะเบียน</th><th>เลขที่เอกสาร</th><th>ลูกค้า</th>{% if is_admin %}<th>พนักงานขาย</th>{% endif %}<th>หลักสูตร</th><th>ประเภท</th><th>สถานะ</th><th class="text-end">ยอดสุทธิ</th></tr>
           </thead>
           <tbody>
             {% for b in bills %}
@@ -167,6 +182,7 @@
               <td><a href="{{ b.history_url }}">{{ b.reg.register_number }}</a></td>
               <td>{{ b.doc }}</td>
               <td>{{ b.customer }}</td>
+              {% if is_admin %}<td class="text-nowrap">{{ b.reg.seller.first_name }} {{ b.reg.seller.last_name }}</td>{% endif %}
               <td>{% if b.reg.course_id %}{{ b.reg.course.course_name }}{% else %}-{% endif %}</td>
               <td>{% if b.reg.pay_type == 1 %}เงินสด{% else %}เครดิต{% endif %}</td>
               <td class="text-nowrap">
