@@ -87,6 +87,7 @@ body: JSON.stringify({'id':document.getElementById("id_delete").value})
   
     $('#cardContainer').empty(); // Clear previous cards
         document.getElementById('eventModalLabel').innerText = info.event.title;
+        document.getElementById('eventModalLocation').innerText = info.event.extendedProps.address || '';
 
         document.getElementById("ev_id").value = info.event.extendedProps.evs_id
 
@@ -518,7 +519,8 @@ CheckHourbeforeSave()
         <input type="hidden" class="form-control" name="status_hour" id="status_hour"  value=""/>
         <input type="hidden" class="form-control" name="status_people" id="status_people"  value=""/>
         <input type="hidden" class="form-control" name="status_teacher" id="status_teacher"  value=""/>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              <span id="eventModalLocation" class="ms-auto me-3 text-end text-primary fw-bold"></span>
+              <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
  
