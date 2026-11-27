@@ -958,7 +958,7 @@ def calendar_event_apiall(request):
 
      
         res = {'backgroundColor':t,'borderColor':'#1e7e34','textColor':'#000000','title': str(r.course.course_code) + "(Rec" + str(to)+ '/' +str(ev_traing)+") "  + "(Reg" + str(trcount)+ '/' +str(ev_traing)+")" ,'data':sff,
-        'address':"สถานที่จัด จ."+str(location.province_name)+" อ."+str(location.amphur_name)+" ที่อยู่ "+str(r.address),'start': r.ev_date_start, 'end': dmytoymd(nextdayend),'evs_id':r.ev_id,'ev_hour':r.ev_hour,'ev_hour_two':r.ev_hour_two,'ev_hour_three':r.ev_hour_three,'ev_people': r.ev_people,'ev_people_two': r.ev_people_two}
+        'address':"สถานที่จัด จ."+str(location.province_name)+" อ."+str(location.amphur_name)+" ที่อยู่ "+str(r.address),'province': location.province_name or '','place': r.address or '','start': r.ev_date_start, 'end': dmytoymd(nextdayend),'evs_id':r.ev_id,'ev_hour':r.ev_hour,'ev_hour_two':r.ev_hour_two,'ev_hour_three':r.ev_hour_three,'ev_people': r.ev_people,'ev_people_two': r.ev_people_two}
         obj.append(res)
        
     return JsonResponse(obj, safe=False)

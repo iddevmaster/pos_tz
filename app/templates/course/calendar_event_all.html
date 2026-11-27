@@ -82,6 +82,22 @@ body: JSON.stringify({'id':document.getElementById("id_delete").value})
           document.getElementById("msg").innerHTML  = "..เชื่อมต่อ API ไม่ได้";
         },
       },
+      // แสดงจังหวัดต่อท้ายชื่อ event บนปฏิทิน + hover แสดงที่อยู่เต็ม
+      eventDidMount: function (info) {
+        var p = info.event.extendedProps;
+        if (p.address) info.el.setAttribute('title', info.event.title + '\n' + p.address);
+        var loc = [];
+        if (p.place && p.place !== '-') loc.push(p.place);
+        if (p.province) loc.push('จ.' + p.province);
+        if (!loc.length) return;
+        var titleEl = info.el.querySelector('.fc-event-title, .fc-list-event-title');
+        if (titleEl) {
+          var s = document.createElement('span');
+          s.className = 'ev-province';
+          s.textContent = '📍' + loc.join(' ');
+          titleEl.appendChild(s);
+        }
+      },
       eventClick: function (info) {
         
   
@@ -444,6 +460,7 @@ CheckHourbeforeSave()
 }
 </script>
 <style>
+.ev-province { display: block; font-weight: bold; font-size: 0.9em; white-space: normal; }
 
 .modal-xxl {
             max-width: 90%;
