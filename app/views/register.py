@@ -2107,10 +2107,13 @@ def register_management(request):
         fc_map[fc.register_id] = fc
     cust_map = customers.objects.in_bulk({fc.customer_id for fc in fc_map.values()})
 
-    pay_first, pay_count, receipt_map = {}, {}, {}
+    pay_first, pay_count, receipt_map, receipt_all = {}, {}, {}, {}
     for p in register_payment.objects.filter(register_id__in=reg_ids).order_by('rp_id'):
         pay_first.setdefault(p.register_id, p)            # ใบแรก (ใช้หา pay_item แบบเดิม)
         pay_count[p.register_id] = pay_count.get(p.register_id, 0) + 1
+        # เก็บเลขใบเสร็จ active ทุกใบ (บิลจ่ายหลายงวดจะมีหลายใบ) ให้ค้นหาได้ทุกเลข
+        if p.active and p.rp_doc_number:
+            receipt_all.setdefault(p.register_id, []).append(p.rp_doc_number)
         # เลขใบเสร็จ: ใบล่าสุดที่ active (บิลเครดิตที่แก้ไขจะมีใบเก่า active=0) ไม่มีค่อยใช้ใบล่าสุด
         cur = receipt_map.get(p.register_id)
         if cur is None or (p.active, p.rp_id) >= (cur.active, cur.rp_id):
@@ -2151,6 +2154,7 @@ def register_management(request):
                'seller': seller_map.get(r.seller_id),
                'saleorder': so_map.get(r.register_id, '') if r.pay_type == 2 else '',
                'receipt_no': receipt.rp_doc_number if receipt else '',
+               'receipt_list': receipt_all.get(r.register_id) or ([receipt.rp_doc_number] if receipt else []),
                'course_list': ev_map.get(r.ev_id) if r.ev_id else None,
                'total_payment': pay_count.get(r.register_id, 0)}
         obj.append(res)
