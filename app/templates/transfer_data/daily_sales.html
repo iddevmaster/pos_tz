@@ -39,33 +39,32 @@
   <div class="card">
     <div class="card-body">
       <form method="get" autocomplete="off" class="row align-items-end mb-4">
-        <div class="col-lg-3 col-md-4 mb-2">
-          <label for="start">ตั้งแต่วันที่</label>
-          <input
-            type="date"
-            class="form-control"
-            id="start"
-            name="start"
-            required
-            value="{{start}}"
-          />
+        <div class="col-lg-4 col-md-6 mb-2">
+          <label for="date">วันที่</label>
+          <div class="input-group">
+            <a class="btn btn-outline-secondary" href="?date={{prev_date}}" title="วันก่อนหน้า">&lsaquo;</a>
+            <input
+              type="date"
+              class="form-control"
+              id="date"
+              name="date"
+              required
+              value="{{date}}"
+              onchange="this.form.submit()"
+            />
+            {% if is_today %}
+            <span class="btn btn-outline-secondary disabled" title="วันถัดไป">&rsaquo;</span>
+            {% else %}
+            <a class="btn btn-outline-secondary" href="?date={{next_date}}" title="วันถัดไป">&rsaquo;</a>
+            {% endif %}
+          </div>
         </div>
-        <div class="col-lg-3 col-md-4 mb-2">
-          <label for="end">ถึงวันที่</label>
-          <input
-            type="date"
-            class="form-control"
-            id="end"
-            name="end"
-            required
-            value="{{end}}"
-          />
-        </div>
-        <div class="col-lg-6 col-md-4 mb-2">
+        <div class="col-lg-8 col-md-6 mb-2">
           <button type="submit" class="btn btn-success">แสดงยอด</button>
+          {% if not is_today %}<a class="btn btn-outline-secondary" href="?">วันนี้</a>{% endif %}
           <a
             class="btn btn-primary"
-            href="/transfer-data/daily-sales/export?start={{start}}&end={{end}}"
+            href="/transfer-data/daily-sales/export?date={{date}}"
           >
             Export CSV
           </a>
@@ -124,8 +123,7 @@
                 <form method="post" action="/transfer-data/daily-sales/mark" class="d-inline">
                   {% csrf_token %}
                   <input type="hidden" name="sale_date" value="{{day.sale_date|date:'Y-m-d'}}" />
-                  <input type="hidden" name="start" value="{{start}}" />
-                  <input type="hidden" name="end" value="{{end}}" />
+                  <input type="hidden" name="date" value="{{date}}" />
                   {% if day.changed %}
                   <span class="badge bg-warning text-dark">ยอดเปลี่ยนหลังส่ง</span>
                   ส่งไว้ {{day.log.amount|floatformat:2|intcomma}} บาท เมื่อ {{day.log.sent_at|date:"d/m/Y H:i"}} โดย {{day.log.sent_by.first_name}} {{day.log.sent_by.last_name}}
@@ -144,7 +142,7 @@
             </tr>
             {% empty %}
             <tr>
-              <td colspan="8" class="text-center">ไม่พบยอดขายในช่วงวันที่เลือก</td>
+              <td colspan="8" class="text-center">ไม่พบยอดขายเงินสดวันที่ {{date}}</td>
             </tr>
             {% endfor %}
           </tbody>

@@ -1,5 +1,5 @@
 import csv
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
@@ -77,10 +77,9 @@ def _parse_date(value):
         return date.today()
 
 
-def _date_range(request):
-    start = _parse_date(request.GET.get('start'))
-    end = _parse_date(request.GET.get('end'))
-    return (end, start) if start > end else (start, end)
+def _selected_date(request):
+    """วันที่ที่เลือกดู (filter รายวัน) รองรับลิงก์เก่าที่ส่ง start มา ไม่ส่งมาใช้วันนี้"""
+    return _parse_date(request.GET.get('date') or request.GET.get('start'))
 
 
 def _daily_sales(module, start, end):
@@ -166,15 +165,17 @@ def daily_sales(request):
     except user_group.DoesNotExist:
         return render(request, '404.html')
 
-    start, end = _date_range(request)
-    days = _group_by_day(module, _daily_sales(module, start, end))
+    sale_date = _selected_date(request)
+    days = _group_by_day(module, _daily_sales(module, sale_date, sale_date))
     context = _base_context(cm_id)
     context.update({
         'days': days,
         'today_status': _today_status(module),
         'total_sum': sum(day['subtotal'] for day in days),
-        'start': start.isoformat(),
-        'end': end.isoformat(),
+        'date': sale_date.isoformat(),
+        'prev_date': (sale_date - timedelta(days=1)).isoformat(),
+        'next_date': (sale_date + timedelta(days=1)).isoformat(),
+        'is_today': sale_date >= date.today(),
     })
     return render(request, 'transfer_data/daily_sales.html', context)
 
@@ -188,12 +189,12 @@ def daily_sales_export(request):
     except user_group.DoesNotExist:
         return render(request, '404.html')
 
-    start, end = _date_range(request)
-    rows = _daily_sales(module, start, end)
+    sale_date = _selected_date(request)
+    rows = _daily_sales(module, sale_date, sale_date)
 
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = (
-        f'attachment; filename="daily_sales_{start:%Y%m%d}_{end:%Y%m%d}.csv"'
+        f'attachment; filename="daily_sales_{sale_date:%Y%m%d}.csv"'
     )
     # BOM ให้ Excel เปิดภาษาไทยได้ถูกต้อง
     response.write('﻿')
@@ -241,10 +242,7 @@ def daily_sales_mark(request):
                     'sent_at': dateTimeNow(),
                 },
             )
-    query = urlencode({
-        'start': request.POST.get('start', ''),
-        'end': request.POST.get('end', ''),
-    })
+    query = urlencode({'date': request.POST.get('date', '')})
     return redirect(f'/transfer-data/daily-sales?{query}')
 
 
