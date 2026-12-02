@@ -48,6 +48,54 @@ ECOUNT_TEST_SALE = {
     'VAT_AMT': '7',
     'REMARKS': 'ทดสอบ',
 }
+# Item code ในระบบ -> รหัสสินค้า (PROD_CD) ใน Ecount ที่ไม่ตรงกัน (ไม่มีใน map ใช้ Item code เดิม)
+ECOUNT_PROD_CD_MAP = {}
+
+
+def _ecount_sale_list(sale_date, rows):
+    """แปลงยอดเงินสดของวันเป็น SaleList ของ Ecount: 1 เอกสารต่อวัน (UPLOAD_SER_NO เดียวกัน) 1 บรรทัดต่อ Item code"""
+    # Ecount ตอบ IO_DATE "วันที่-ลำดับ(รูปแบบ)" เมื่อส่ง YYYYMMDD -> วันนี้ไม่ส่ง IO_DATE (Ecount ใช้วันที่ปัจจุบัน)
+    # ส่งย้อนหลังยังต้องหารูปแบบ IO_DATE ที่ Ecount รับ
+    io_date = {} if sale_date == date.today() else {'IO_DATE': sale_date.strftime('%Y%m%d')}
+    sale_list = []
+    for row in rows:
+        supply = round(row['total'] or 0, 2)  # มูลค่าก่อน VAT
+        sale_list.append({'BulkDatas': {
+            'UPLOAD_SER_NO': '1',
+            **io_date,
+            **ECOUNT_SALE_DEFAULTS,
+            'PROD_CD': ECOUNT_PROD_CD_MAP.get(row['rpi_code'], row['rpi_code']),
+            'QTY': '1',
+            'PRICE': f'{supply:.2f}',
+            'USER_PRICE_VAT': '',
+            'SUPPLY_AMT': f'{supply:.2f}',
+            'SUPPLY_AMT_F': '',
+            'VAT_AMT': f"{round(row['vat'] or 0, 2):.2f}",
+            'REMARKS': f"ยอดเงินสด {sale_date:%d/%m/%Y} {row['rpi_code']} {row['total_bill']} ใบเสร็จ",
+        }})
+    return sale_list
+
+
+def _ecount_result(payload):
+    """คืน (ok, message) จาก response ของ SaveSale"""
+    data = payload.get('Data') if isinstance(payload, dict) else None
+    data = data if isinstance(data, dict) else {}
+    if not data:
+        return False, f'Ecount ไม่รับข้อมูล: {payload}'
+    ok = bool(data.get('SuccessCnt')) and not data.get('FailCnt')
+    message = f"Ecount ตอบกลับ สำเร็จ {data.get('SuccessCnt', 0)} รายการ ล้มเหลว {data.get('FailCnt', 0)} รายการ"
+    if data.get('SlipNos'):
+        message += f" เลขเอกสาร {', '.join(map(str, data['SlipNos']))}"
+    if not ok:
+        errors = [
+            err.get('Message') or err.get('TotalError') or str(err)
+            for detail in data.get('ResultDetails') or [] if isinstance(detail, dict)
+            for err in (detail.get('Errors') or [{'TotalError': detail.get('TotalError')}]) if isinstance(err, dict)
+        ]
+        errors = [e for e in errors if e]
+        if errors:
+            message += ': ' + ' | '.join(errors)
+    return ok, message
 
 
 def _get_cm_id(request):
@@ -232,7 +280,21 @@ def daily_sales_mark(request):
         transfer_data_log.objects.filter(module=module, sale_date=sale_date).delete()
     else:
         rows = _daily_sales(module, sale_date, sale_date)
-        if rows:
+        sent = False
+        setting = ecount_api_setting.objects.filter(module=module).first()
+        if not rows:
+            messages.error(request, 'ไม่มียอดขายเงินสดของวันนี้')
+        elif setting is None:
+            messages.error(request, 'กรุณาบันทึกการตั้งค่า API Ecount ก่อน')
+        else:
+            # ส่งยอดจริงไป Ecount บันทึกว่าส่งแล้วเฉพาะเมื่อ Ecount ตอบสำเร็จ
+            try:
+                payload, _ = ecount.save_sale(setting, _ecount_sale_list(sale_date, rows))
+                sent, message = _ecount_result(payload)
+            except ecount.EcountError as error:
+                message = f'{error} {error.payload or ""}'.strip()
+            (messages.success if sent else messages.error)(request, message)
+        if sent:
             transfer_data_log.objects.update_or_create(
                 module=module,
                 sale_date=sale_date,

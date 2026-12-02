@@ -127,7 +127,7 @@
                   {% if day.changed %}
                   <span class="badge bg-warning text-dark">ยอดเปลี่ยนหลังส่ง</span>
                   ส่งไว้ {{day.log.amount|floatformat:2|intcomma}} บาท เมื่อ {{day.log.sent_at|date:"d/m/Y H:i"}} โดย {{day.log.sent_by.first_name}} {{day.log.sent_by.last_name}}
-                  <button type="submit" class="btn btn-sm btn-warning">บันทึกว่าส่งยอดใหม่แล้ว</button>
+                  <button type="submit" class="btn btn-sm btn-warning" onclick="return confirm('ส่งยอดใหม่ไป Ecount?')">ส่งยอดใหม่ไป Ecount</button>
                   <button type="submit" name="action" value="cancel" class="btn btn-sm btn-outline-secondary">ยกเลิกสถานะ</button>
                   {% elif day.log %}
                   <span class="badge bg-success">ส่งแล้ว</span>
@@ -135,7 +135,7 @@
                   <button type="submit" name="action" value="cancel" class="btn btn-sm btn-outline-secondary">ยกเลิกสถานะ</button>
                   {% else %}
                   <span class="badge bg-danger">ยังไม่ส่ง</span>
-                  <button type="submit" class="btn btn-sm btn-success">บันทึกว่าส่งแล้ว</button>
+                  <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('ส่งยอดวันนี้ไป Ecount?')">ส่ง Ecount</button>
                   {% endif %}
                 </form>
               </td>
