@@ -54,9 +54,9 @@ ECOUNT_PROD_CD_MAP = {}
 
 def _ecount_sale_list(sale_date, rows):
     """แปลงยอดเงินสดของวันเป็น SaleList ของ Ecount: 1 เอกสารต่อวัน (UPLOAD_SER_NO เดียวกัน) 1 บรรทัดต่อ Item code"""
-    # Ecount ตอบ IO_DATE "วันที่-ลำดับ(รูปแบบ)" เมื่อส่ง YYYYMMDD -> วันนี้ไม่ส่ง IO_DATE (Ecount ใช้วันที่ปัจจุบัน)
-    # ส่งย้อนหลังยังต้องหารูปแบบ IO_DATE ที่ Ecount รับ
-    io_date = {} if sale_date == date.today() else {'IO_DATE': sale_date.strftime('%Y%m%d')}
+    # Ecount (บริษัทตั้งค่าภาษาไทย) รับ IO_DATE เป็น DD/MM/YYYY ปี พ.ศ. เท่านั้น
+    # YYYYMMDD, YYYY-MM-DD หรือปี ค.ศ. จะตอบ "วันที่-ลำดับ(รูปแบบ)"
+    io_date = {'IO_DATE': f'{sale_date:%d/%m}/{sale_date.year + 543}'}
     sale_list = []
     for row in rows:
         supply = round(row['total'] or 0, 2)  # มูลค่าก่อน VAT
