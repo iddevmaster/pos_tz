@@ -2357,7 +2357,8 @@ def register_report_summary_details_com(request ,id, year, m):
         com = fact_commission.objects.get(commit_id=rs.com_id)
         comstate = commissionstages.objects.get(stage_id=com.stage_id)
         coursse = course.objects.get(course_id=rs.course_id)
-        paymets = register_payment.objects.filter(register_id=rs.register_id).first()
+        # บิลของค่าคอมนี้ (fact_commission.rpi_id) -- ใบสมัครเดียวมีได้หลายบิล เช่น มัดจำ + ค้างชำระ
+        paymets = register_payment.objects.filter(rp_id=com.rpi_id).first() or register_payment.objects.filter(register_id=rs.register_id).first()
         evs = course_event.objects.get(ev_id=rs.ev_id)
         sale = salesorder.objects.filter(
             er__register_id=rs.register_id, er__ev_id=rs.ev_id
@@ -4541,7 +4542,7 @@ def register_report_summary_com_one_print(request, year, m):
         com = fact_commission.objects.filter(commit_id=rs.com_id).first()
         comstate = commissionstages.objects.filter(stage_id=com.stage_id).first() if com else None
         coursse = course.objects.filter(course_id=rs.course_id).first()
-        paymets = register_payment.objects.filter(register_id=rs.register_id).first()
+        paymets = (register_payment.objects.filter(rp_id=com.rpi_id).first() if com and com.rpi_id else None) or register_payment.objects.filter(register_id=rs.register_id).first()
         evs = course_event.objects.filter(ev_id=rs.ev_id).first()
         sale = salesorder.objects.filter(
             er__register_id=rs.register_id, er__ev_id=rs.ev_id
