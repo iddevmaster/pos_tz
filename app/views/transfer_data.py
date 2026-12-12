@@ -98,6 +98,32 @@ def _ecount_result(payload):
     return ok, message
 
 
+def send_daily_sales(module, sale_date, user=None):
+    """ส่งยอดเงินสดของวันไป Ecount บันทึกว่าส่งแล้วเฉพาะเมื่อ Ecount ตอบสำเร็จ คืน (sent, message, rows)"""
+    rows = _daily_sales(module, sale_date, sale_date)
+    if not rows:
+        return False, 'ไม่มียอดขายเงินสดของวันนี้', rows
+    setting = ecount_api_setting.objects.filter(module=module).first()
+    if setting is None:
+        return False, 'กรุณาบันทึกการตั้งค่า API Ecount ก่อน', rows
+    try:
+        payload, _ = ecount.save_sale(setting, _ecount_sale_list(sale_date, rows))
+        sent, message = _ecount_result(payload)
+    except ecount.EcountError as error:
+        return False, f'{error} {error.payload or ""}'.strip(), rows
+    if sent:
+        transfer_data_log.objects.update_or_create(
+            module=module,
+            sale_date=sale_date,
+            defaults={
+                'amount': _day_total(rows),
+                'sent_by': user,
+                'sent_at': dateTimeNow(),
+            },
+        )
+    return sent, message, rows
+
+
 def _get_cm_id(request):
     try:
         return user_detail.objects.get(user_id=request.user.id).cm_id
@@ -279,31 +305,18 @@ def daily_sales_mark(request):
     if request.POST.get('action') == 'cancel':
         transfer_data_log.objects.filter(module=module, sale_date=sale_date).delete()
     else:
-        rows = _daily_sales(module, sale_date, sale_date)
-        sent = False
-        setting = ecount_api_setting.objects.filter(module=module).first()
-        if not rows:
-            messages.error(request, 'ไม่มียอดขายเงินสดของวันนี้')
-        elif setting is None:
-            messages.error(request, 'กรุณาบันทึกการตั้งค่า API Ecount ก่อน')
-        else:
-            # ส่งยอดจริงไป Ecount บันทึกว่าส่งแล้วเฉพาะเมื่อ Ecount ตอบสำเร็จ
-            try:
-                payload, _ = ecount.save_sale(setting, _ecount_sale_list(sale_date, rows))
-                sent, message = _ecount_result(payload)
-            except ecount.EcountError as error:
-                message = f'{error} {error.payload or ""}'.strip()
-            (messages.success if sent else messages.error)(request, message)
-        if sent:
-            transfer_data_log.objects.update_or_create(
-                module=module,
-                sale_date=sale_date,
-                defaults={
-                    'amount': _day_total(rows),
-                    'sent_by': request.user,
-                    'sent_at': dateTimeNow(),
-                },
+        log = transfer_data_log.objects.filter(module=module, sale_date=sale_date).first()
+        current_total = _day_total(_daily_sales(module, sale_date, sale_date))
+        if log is not None and log.amount == current_total:
+            # หน้าที่เปิดค้างไว้ก่อน cronjob ส่ง ปุ่มยังเป็น "ส่ง Ecount" กันส่งซ้ำ (ส่งใหม่ได้เฉพาะเมื่อยอดเปลี่ยน)
+            by = log.sent_by.get_full_name() if log.sent_by else 'ระบบอัตโนมัติ'
+            messages.info(
+                request,
+                f'วันที่ {sale_date:%d/%m/%Y} ส่งไป Ecount แล้วโดย {by} เมื่อ {log.sent_at:%d/%m/%Y %H:%M} ไม่ส่งซ้ำ',
             )
+        else:
+            sent, message, _ = send_daily_sales(module, sale_date, request.user)
+            (messages.success if sent else messages.error)(request, message)
     query = urlencode({'date': request.POST.get('date', '')})
     return redirect(f'/transfer-data/daily-sales?{query}')
 

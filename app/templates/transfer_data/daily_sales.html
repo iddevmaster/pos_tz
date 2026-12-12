@@ -28,7 +28,7 @@
     {% if status.changed %}
     ยอดเปลี่ยนหลังส่ง ส่งไว้ {{status.log.amount|floatformat:2|intcomma}} บาท ยอดปัจจุบัน {{status.subtotal|floatformat:2|intcomma}} บาท ต้องส่งใหม่
     {% elif status.log %}
-    ส่งแล้ว {{status.log.amount|floatformat:2|intcomma}} บาท เมื่อ {{status.log.sent_at|date:"d/m/Y H:i"}} โดย {{status.log.sent_by.first_name}} {{status.log.sent_by.last_name}}
+    ส่งแล้ว {{status.log.amount|floatformat:2|intcomma}} บาท เมื่อ {{status.log.sent_at|date:"d/m/Y H:i"}} {% if status.log.sent_by %}โดย {{status.log.sent_by.first_name}} {{status.log.sent_by.last_name}}{% else %}(ส่งอัตโนมัติ){% endif %}
     {% elif status.has_sales %}
     ยังไม่ส่ง ยอดวันนี้ {{status.subtotal|floatformat:2|intcomma}} บาท
     {% else %}
@@ -126,12 +126,12 @@
                   <input type="hidden" name="date" value="{{date}}" />
                   {% if day.changed %}
                   <span class="badge bg-warning text-dark">ยอดเปลี่ยนหลังส่ง</span>
-                  ส่งไว้ {{day.log.amount|floatformat:2|intcomma}} บาท เมื่อ {{day.log.sent_at|date:"d/m/Y H:i"}} โดย {{day.log.sent_by.first_name}} {{day.log.sent_by.last_name}}
+                  ส่งไว้ {{day.log.amount|floatformat:2|intcomma}} บาท เมื่อ {{day.log.sent_at|date:"d/m/Y H:i"}} {% if day.log.sent_by %}โดย {{day.log.sent_by.first_name}} {{day.log.sent_by.last_name}}{% else %}(ส่งอัตโนมัติ){% endif %}
                   <button type="submit" class="btn btn-sm btn-warning" onclick="return confirm('ส่งยอดใหม่ไป Ecount?')">ส่งยอดใหม่ไป Ecount</button>
                   <button type="submit" name="action" value="cancel" class="btn btn-sm btn-outline-secondary">ยกเลิกสถานะ</button>
                   {% elif day.log %}
                   <span class="badge bg-success">ส่งแล้ว</span>
-                  เมื่อ {{day.log.sent_at|date:"d/m/Y H:i"}} โดย {{day.log.sent_by.first_name}} {{day.log.sent_by.last_name}}
+                  เมื่อ {{day.log.sent_at|date:"d/m/Y H:i"}} {% if day.log.sent_by %}โดย {{day.log.sent_by.first_name}} {{day.log.sent_by.last_name}}{% else %}(ส่งอัตโนมัติ){% endif %}
                   <button type="submit" name="action" value="cancel" class="btn btn-sm btn-outline-secondary">ยกเลิกสถานะ</button>
                   {% else %}
                   <span class="badge bg-danger">ยังไม่ส่ง</span>
