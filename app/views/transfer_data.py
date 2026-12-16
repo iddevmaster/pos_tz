@@ -65,6 +65,8 @@ def _ecount_sale_list(sale_date, rows):
             **io_date,
             **ECOUNT_SALE_DEFAULTS,
             'PROD_CD': ECOUNT_PROD_CD_MAP.get(row['rpi_code'], row['rpi_code']),
+            # Ecount บังคับชื่อสินค้าเมื่อ PROD_CD ไม่มีในทะเบียนสินค้า ("ชื่อสินค้า (จำเป็นต้องใช้)")
+            'PROD_DES': (row['rpi_name'] or row['rpi_code'] or '').strip()[:100],
             'QTY': '1',
             'PRICE': f'{supply:.2f}',
             'USER_PRICE_VAT': '',
