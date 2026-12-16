@@ -23,6 +23,7 @@ urlpatterns = [
     path('transfer-data/daily-sales', transfer_data.daily_sales, name='transfer_data_daily_sales'),
     path('transfer-data/daily-sales/export', transfer_data.daily_sales_export, name='transfer_data_daily_sales_export'),
     path('transfer-data/daily-sales/mark', transfer_data.daily_sales_mark, name='transfer_data_daily_sales_mark'),
+    path('transfer-data/daily-sales/item-send', transfer_data.daily_sales_item_send, name='transfer_data_daily_sales_item_send'),
     path('transfer-data/daily-sales/test-send', transfer_data.daily_sales_test_send, name='transfer_data_daily_sales_test_send'),
     path('settings/ecount-api', transfer_data.ecount_api_setting_form, name='ecount_api_setting_form'),
     path('settings/ecount-api/login', transfer_data.ecount_api_login, name='ecount_api_login'),

@@ -98,6 +98,7 @@
               <th class="text-end">ส่วนลด</th>
               <th class="text-end">ภาษีมูลค่าเพิ่ม</th>
               <th class="text-end">ยอดเงินสดรับ</th>
+              <th>Ecount</th>
             </tr>
           </thead>
           <tbody>
@@ -112,14 +113,32 @@
               <td class="text-end">{{row.dis|floatformat:2|intcomma}}</td>
               <td class="text-end">{{row.vat|floatformat:2|intcomma}}</td>
               <td class="text-end">{{row.result|floatformat:2|intcomma}}</td>
+              <td class="text-nowrap">
+                <form method="post" action="/transfer-data/daily-sales/item-send" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="sale_date" value="{{day.sale_date|date:'Y-m-d'}}" />
+                  <input type="hidden" name="rpi_code" value="{{row.rpi_code}}" />
+                  <input type="hidden" name="date" value="{{date}}" />
+                  {% if row.sent %}
+                  <span class="badge bg-success" title="{{row.log.sent_at|date:'d/m/Y H:i'}}{% if row.log.sent_by %} โดย {{row.log.sent_by.first_name}} {{row.log.sent_by.last_name}}{% endif %}">ส่งแล้ว</span>
+                  <button type="submit" name="action" value="cancel" class="btn btn-sm btn-outline-secondary" onclick="return confirm('ยกเลิกสถานะส่งแล้วของ {{row.rpi_code|escapejs}}? (ไม่ได้ลบเอกสารใน Ecount)')">ยกเลิก</button>
+                  {% elif day.log and not day.changed %}
+                  <span class="badge bg-success">ส่งพร้อมทั้งวัน</span>
+                  {% else %}
+                  {% if row.changed %}<span class="badge bg-warning text-dark" title="ส่งไว้ {{row.log.amount|floatformat:2|intcomma}} บาท">ยอดเปลี่ยน</span>{% endif %}
+                  <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('ส่ง {{row.rpi_code|escapejs}} ไป Ecount?')">ส่งรายการนี้</button>
+                  {% endif %}
+                </form>
+              </td>
             </tr>
             {% endfor %}
             <tr class="fw-bold">
               <td colspan="7" class="text-end">รวมวันที่ {{day.sale_date|date:"d/m/Y"}}</td>
               <td class="text-end">{{day.subtotal|floatformat:2|intcomma}}</td>
+              <td></td>
             </tr>
             <tr>
-              <td colspan="8" class="text-end">
+              <td colspan="9" class="text-end">
                 <form method="post" action="/transfer-data/daily-sales/mark" class="d-inline">
                   {% csrf_token %}
                   <input type="hidden" name="sale_date" value="{{day.sale_date|date:'Y-m-d'}}" />
@@ -142,7 +161,7 @@
             </tr>
             {% empty %}
             <tr>
-              <td colspan="8" class="text-center">ไม่พบยอดขายเงินสดวันที่ {{date}}</td>
+              <td colspan="9" class="text-center">ไม่พบยอดขายเงินสดวันที่ {{date}}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -150,6 +169,7 @@
             <tr class="fw-bold">
               <td colspan="7" class="text-end">จำนวนยอดทั้งหมด</td>
               <td class="text-end">{{total_sum|floatformat:2|intcomma}}</td>
+              <td></td>
             </tr>
           </tfoot>
         </table>

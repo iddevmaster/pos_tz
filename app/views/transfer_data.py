@@ -20,6 +20,7 @@ from ..models import (
     category_program_permission,
     ecount_api_setting,
     register_payment_items,
+    transfer_data_item_log,
     transfer_data_log,
     user_detail,
     user_group,
@@ -100,30 +101,99 @@ def _ecount_result(payload):
     return ok, message
 
 
-def send_daily_sales(module, sale_date, user=None):
-    """ส่งยอดเงินสดของวันไป Ecount บันทึกว่าส่งแล้วเฉพาะเมื่อ Ecount ตอบสำเร็จ คืน (sent, message, rows)"""
-    rows = _daily_sales(module, sale_date, sale_date)
-    if not rows:
-        return False, 'ไม่มียอดขายเงินสดของวันนี้', rows
+def _item_logs(module, sale_date):
+    return {
+        log.rpi_code: log
+        for log in transfer_data_item_log.objects.filter(
+            module=module, sale_date=sale_date
+        ).select_related('sent_by')
+    }
+
+
+def _item_sent(row, log):
+    """รายการนี้ส่งไป Ecount แล้วด้วยยอดเท่าปัจจุบัน"""
+    return log is not None and log.amount == round(row['result'] or 0, 2)
+
+
+def _send_rows(module, sale_date, rows):
+    """ส่งรายการไป Ecount เป็นเอกสารเดียว คืน (sent, message)"""
     setting = ecount_api_setting.objects.filter(module=module).first()
     if setting is None:
-        return False, 'กรุณาบันทึกการตั้งค่า API Ecount ก่อน', rows
+        return False, 'กรุณาบันทึกการตั้งค่า API Ecount ก่อน'
     try:
         payload, _ = ecount.save_sale(setting, _ecount_sale_list(sale_date, rows))
-        sent, message = _ecount_result(payload)
+        return _ecount_result(payload)
     except ecount.EcountError as error:
-        return False, f'{error} {error.payload or ""}'.strip(), rows
-    if sent:
-        transfer_data_log.objects.update_or_create(
+        return False, f'{error} {error.payload or ""}'.strip()
+
+
+def _log_items(module, sale_date, rows, user):
+    for row in rows:
+        transfer_data_item_log.objects.update_or_create(
             module=module,
             sale_date=sale_date,
+            rpi_code=row['rpi_code'],
             defaults={
-                'amount': _day_total(rows),
+                'amount': round(row['result'] or 0, 2),
                 'sent_by': user,
                 'sent_at': dateTimeNow(),
             },
         )
+
+
+def _log_day(module, sale_date, rows, user):
+    transfer_data_log.objects.update_or_create(
+        module=module,
+        sale_date=sale_date,
+        defaults={
+            'amount': _day_total(rows),
+            'sent_by': user,
+            'sent_at': dateTimeNow(),
+        },
+    )
+
+
+def send_daily_sales(module, sale_date, user=None):
+    """ส่งยอดเงินสดของวันไป Ecount เฉพาะรายการที่ยังไม่ได้ส่งทีละรายการ (หรือยอดเปลี่ยนหลังส่ง)
+    บันทึกว่าส่งแล้วเฉพาะเมื่อ Ecount ตอบสำเร็จ คืน (sent, message, rows)"""
+    rows = _daily_sales(module, sale_date, sale_date)
+    if not rows:
+        return False, 'ไม่มียอดขายเงินสดของวันนี้', rows
+    logs = _item_logs(module, sale_date)
+    pending = [row for row in rows if not _item_sent(row, logs.get(row['rpi_code']))]
+    skipped = [row['rpi_code'] for row in rows if row not in pending]
+    if not pending:
+        _log_day(module, sale_date, rows, user)
+        return True, 'ทุกรายการส่งไป Ecount ทีละรายการไว้แล้ว บันทึกสถานะทั้งวันเป็นส่งแล้ว', rows
+    sent, message = _send_rows(module, sale_date, pending)
+    if skipped:
+        message += f" (ข้ามรายการที่ส่งไว้แล้ว: {', '.join(skipped)})"
+    if sent:
+        _log_items(module, sale_date, pending, user)
+        _log_day(module, sale_date, rows, user)
     return sent, message, rows
+
+
+def send_daily_sales_item(module, sale_date, rpi_code, user=None):
+    """ส่งเฉพาะรายการ Item code เดียวของวันไป Ecount คืน (sent, message)
+    ถ้าส่งครบทุกรายการของวันแล้ว บันทึกสถานะทั้งวันเป็นส่งแล้วด้วย"""
+    rows = _daily_sales(module, sale_date, sale_date)
+    row = next((r for r in rows if r['rpi_code'] == rpi_code), None)
+    if row is None:
+        return False, f'ไม่พบยอดขายเงินสดของ {rpi_code} วันที่ {sale_date:%d/%m/%Y}'
+    logs = _item_logs(module, sale_date)
+    day_log = transfer_data_log.objects.filter(module=module, sale_date=sale_date).first()
+    if _item_sent(row, logs.get(rpi_code)) or (day_log is not None and day_log.amount == _day_total(rows)):
+        return False, f'{rpi_code} ส่งไป Ecount แล้ว ไม่ส่งซ้ำ'
+    sent, message = _send_rows(module, sale_date, [row])
+    message = f'{rpi_code}: {message}'
+    if sent:
+        _log_items(module, sale_date, [row], user)
+        logs = _item_logs(module, sale_date)
+        if all(_item_sent(r, logs.get(r['rpi_code'])) for r in rows):
+            _log_day(module, sale_date, rows, user)
+            message += ' (ส่งครบทุกรายการของวันแล้ว)'
+    return sent, message
 
 
 def _get_cm_id(request):
@@ -217,6 +287,11 @@ def _group_by_day(module, rows):
     for day in days:
         day['subtotal'] = _day_total(day['rows'])
         _with_transfer_status(day, logs.get(day['sale_date']))
+        item_logs = _item_logs(module, day['sale_date'])
+        for row in day['rows']:
+            row['log'] = item_logs.get(row['rpi_code'])
+            row['sent'] = _item_sent(row, row['log'])
+            row['changed'] = row['log'] is not None and not row['sent']
     return days
 
 
@@ -306,6 +381,7 @@ def daily_sales_mark(request):
     sale_date = _parse_date(request.POST.get('sale_date'))
     if request.POST.get('action') == 'cancel':
         transfer_data_log.objects.filter(module=module, sale_date=sale_date).delete()
+        transfer_data_item_log.objects.filter(module=module, sale_date=sale_date).delete()
     else:
         log = transfer_data_log.objects.filter(module=module, sale_date=sale_date).first()
         current_total = _day_total(_daily_sales(module, sale_date, sale_date))
@@ -319,6 +395,30 @@ def daily_sales_mark(request):
         else:
             sent, message, _ = send_daily_sales(module, sale_date, request.user)
             (messages.success if sent else messages.error)(request, message)
+    query = urlencode({'date': request.POST.get('date', '')})
+    return redirect(f'/transfer-data/daily-sales?{query}')
+
+
+@login_required(login_url='/login')
+@require_POST
+def daily_sales_item_send(request):
+    """ส่งไป Ecount ทีละรายการ (Item code) หรือยกเลิกสถานะส่งแล้วของรายการนั้น"""
+    if not checkpermi(DAILY_SALES_ROUTE, _get_cm_id(request)):
+        return render(request, '403.html', status=403)
+    try:
+        module = user_group.objects.get(user=request.user.id).module
+    except user_group.DoesNotExist:
+        return render(request, '404.html')
+
+    sale_date = _parse_date(request.POST.get('sale_date'))
+    rpi_code = request.POST.get('rpi_code', '')
+    if request.POST.get('action') == 'cancel':
+        transfer_data_item_log.objects.filter(module=module, sale_date=sale_date, rpi_code=rpi_code).delete()
+        # รายการไม่ครบแล้ว สถานะทั้งวันต้องกลับเป็นยังไม่ส่ง
+        transfer_data_log.objects.filter(module=module, sale_date=sale_date).delete()
+    else:
+        sent, message = send_daily_sales_item(module, sale_date, rpi_code, request.user)
+        (messages.success if sent else messages.error)(request, message)
     query = urlencode({'date': request.POST.get('date', '')})
     return redirect(f'/transfer-data/daily-sales?{query}')
 

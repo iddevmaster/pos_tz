@@ -836,6 +836,24 @@ class transfer_data_log(models.Model):
         ]
 
 
+class transfer_data_item_log(models.Model):
+    """บันทึกการส่งไป Ecount แยกรายการ (Item code) ของแต่ละวัน กันส่งซ้ำเมื่อส่งทีละรายการแล้วส่งทั้งวัน"""
+    module = models.CharField(max_length=12)
+    sale_date = models.DateField()
+    rpi_code = models.CharField(max_length=128)
+    amount = models.FloatField(default=0)
+    sent_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name='transfer_data_item_sent')
+    sent_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('module', 'sale_date', 'rpi_code'), name='uniq_transfer_data_item_log'),
+        ]
+
+
 class ecount_api_setting(models.Model):
     """ค่าการเชื่อมต่อ API ของ Ecount แยกตาม module"""
     module = models.CharField(max_length=12, unique=True)
