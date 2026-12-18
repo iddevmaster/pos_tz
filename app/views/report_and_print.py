@@ -304,17 +304,18 @@ def register_printnoev(request, rp_id):
     cus = fact_customer.objects.get(register_id=content.register_id)
  
     customer = customers.objects.get(customer_id=cus.customer_id)
-    rpi_price_rpi_pri = items.rpi_price * items.rpi_quantity 
+    # จำนวนเงิน = ราคาต่อหน่วย x จำนวน - ส่วนลด
+    rpi_price_rpi_pri = (items.rpi_price * items.rpi_quantity) - (items.rpi_price_discount or 0)
     # ราคารวม  rpi_price  สินค้า
     if items.vat == '1':
         rpi_total = items.rpi_price_total + items.rpi_price_vat
     else:
         rpi_total = items.rpi_price_total
     # ราคารวม  ช่องแนวนอน
-   
-  
+
+
     # ราคาก่อนvat
-    rpi_price_default = items.rpi_price_total  
+    rpi_price_default = items.rpi_price_total
 
     context = {'title': defaultTitle,  'data': content,'etc':obj2,'add_on':dataadd,'rpi_total':rpi_total,'is_show_signature':bill.is_show_signature,
                'items': items, "content_regist": content_regist,'rpi_price_rpi_pri':rpi_price_rpi_pri, 'rpi_price_default': rpi_price_default, 'machine': machine, 'customer': customer,'user':users,'signa':signa,'manger':mange,'time':content.crt_date,'signama':signama}

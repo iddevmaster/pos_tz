@@ -166,6 +166,7 @@
         .items-table {
             width: 100%;
             border-collapse: collapse;
+            table-layout: fixed;
             margin-bottom: 0;
             font-size: 10pt;
         }
@@ -188,13 +189,14 @@
         .bottom-section {
             display: table;
             width: 100%;
+            table-layout: fixed;
             border: 1px solid #666666;
             border-top: none;
             font-size: 9.5pt;
         }
         .notes-cell {
             display: table-cell;
-            width: 62%;
+            width: 67%;
             padding: 12px;
             border-right: 1px solid #666666;
             vertical-align: top;
@@ -202,7 +204,7 @@
         }
         .summary-cell {
             display: table-cell;
-            width: 38%;
+            width: 33%;
             vertical-align: top;
         }
         .summary-table {
@@ -356,13 +358,13 @@
         <thead>
             <tr>
                 <th style="width: 7%;">ลำดับที่</th>
-                <th style="width: 15%;">รหัสสินค้า</th>
-                <th style="width: 38%;">รายการสินค้า</th>
+                <th style="width: 14%;">รหัสสินค้า</th>
+                <th style="width: 30%;">รายการสินค้า</th>
                 <th style="width: 8%;">จำนวน</th>
                 <th style="width: 8%;">หน่วย</th>
-                <th style="width: 12%;">ราคาต่อหน่วย</th>
-                <th style="width: 12%;">ส่วนลด</th>
-                <th style="width: 12%;">จำนวนเงิน</th>
+                <th style="width: 11%;">ราคาต่อหน่วย</th>
+                <th style="width: 11%;">ส่วนลด</th>
+                <th style="width: 11%;">จำนวนเงิน</th>
             </tr>
         </thead>
         <tbody>
@@ -430,16 +432,12 @@
         <div class="summary-cell">
             <table class="summary-table">
                 <tr>
-                    <td style="width: 55%;">มัดจำ %</td>
-                    <td class="text-right" style="width: 45%;">0</td>
+                    <td style="width: 66.67%;">มัดจำ %</td>
+                    <td class="text-right" style="width: 33.33%;">0</td>
                 </tr>
                 <tr>
                     <td>รวมเงิน</td>
                     <td class="text-right">{{rpi_total |floatformat:2|intcomma }}</td>
-                </tr>
-                <tr>
-                    <td>ส่วนลดสินค้า</td>
-                    <td class="text-right">{{items.rpi_price_discount |floatformat:2|intcomma }}</td>
                 </tr>
                 <tr>
                     <td>เงินหลังหักส่วนลด</td>
