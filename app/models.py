@@ -329,10 +329,17 @@ class tax_setting(models.Model):
 class bill_setting(models.Model):
     bill_id = models.AutoField(primary_key=True)
     is_show_signature  = models.IntegerField(default=0, blank=False)
-    # ช่องเซ็นในใบเสนอราคา 1 = แสดง, 0 = ซ่อน (เป็นช่องว่างขนาดเท่าเดิม)
+    # ช่องเซ็นในใบเสนอราคา 1 = แสดง, 0 = ซ่อน (ขนาดช่องเท่าเดิม)
+    # is_show_sig_<ช่อง> = เส้น ......., _title = ตำแหน่ง, _date = วันที่
     is_show_sig_quoter = models.IntegerField(default=1, blank=False)
     is_show_sig_manager = models.IntegerField(default=1, blank=False)
     is_show_sig_approver = models.IntegerField(default=1, blank=False)
+    is_show_sig_quoter_title = models.IntegerField(default=1, blank=False)
+    is_show_sig_manager_title = models.IntegerField(default=1, blank=False)
+    is_show_sig_approver_title = models.IntegerField(default=1, blank=False)
+    is_show_sig_quoter_date = models.IntegerField(default=1, blank=False)
+    is_show_sig_manager_date = models.IntegerField(default=1, blank=False)
+    is_show_sig_approver_date = models.IntegerField(default=1, blank=False)
 
 
 class billing_cycle_setting(models.Model):

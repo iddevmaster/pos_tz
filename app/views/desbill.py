@@ -90,10 +90,27 @@ def setting_form_bill(request):
 
 
 
+    # ช่องเซ็นใบเสนอราคา: แต่ละช่องปิดเปิด เส้น ......., ตำแหน่ง, วันที่ ได้แยกกัน
+    sig_rows = []
+    for key, label in SIG_BOXES:
+        sig_rows.append({
+            'label': label,
+            'items': [
+                {'field': f'is_show_sig_{key}{suffix}', 'checked': getattr(bill, f'is_show_sig_{key}{suffix}') == 1}
+                for suffix in SIG_PARTS
+            ],
+        })
+
     context = {'title': defaultTitle, 'listMenuPermission': objMenu,'bill_id':bill.bill_id,'is_show_signature':bill.is_show_signature,
-               'is_show_sig_quoter':bill.is_show_sig_quoter,'is_show_sig_manager':bill.is_show_sig_manager,'is_show_sig_approver':bill.is_show_sig_approver}
+               'sig_rows': sig_rows}
             
     return render(request, 'settingdes/bill_form_create.html', context)
+
+
+# ช่องเซ็นในใบเสนอราคา และส่วนที่ปิดเปิดได้ ('' = เส้น ......., _title = ตำแหน่ง, _date = วันที่)
+SIG_BOXES = (('quoter', 'ผู้เสนอราคา'), ('manager', 'ผู้จัดการ'), ('approver', 'ผู้อนุมัติสั่งซื้อ'))
+SIG_PARTS = ('', '_title', '_date')
+SIG_FIELDS = tuple(f'is_show_sig_{key}{suffix}' for key, _ in SIG_BOXES for suffix in SIG_PARTS)
 
 
 def setting_form_tax(request):
@@ -147,7 +164,7 @@ def savesettingbill(request):
 
     fields = {'is_show_signature': sign}
     # ช่องเซ็นใบเสนอราคา (ส่งมาเฉพาะที่มี)
-    for key in ('is_show_sig_quoter', 'is_show_sig_manager', 'is_show_sig_approver'):
+    for key in SIG_FIELDS:
         if key in data:
             fields[key] = 1 if str(data.get(key)) == '1' else 0
     bill_setting.objects.filter(bill_id=bill_id).update(**fields)

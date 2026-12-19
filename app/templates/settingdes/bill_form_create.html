@@ -46,20 +46,17 @@ document.getElementById("tax").value = result
    
 }
 
- const sigFlag = (id) => document.getElementById(id).checked ? 1 : 0;
+ const payload = {'bill_id':bill_id,'is_show_signature':is_show_signature};
+ document.querySelectorAll('.sig-flag').forEach((el) => {
+   payload[el.dataset.field] = el.checked ? 1 : 0;
+ });
 
  let data = await fetch('/api/savesettingbill', {
    method: 'POST',
    headers: {
        'Content-Type': 'application/json',
    },
-   body: JSON.stringify({
-     'bill_id':bill_id,
-     'is_show_signature':is_show_signature,
-     'is_show_sig_quoter':sigFlag('is_show_sig_quoter'),
-     'is_show_sig_manager':sigFlag('is_show_sig_manager'),
-     'is_show_sig_approver':sigFlag('is_show_sig_approver')
-   })
+   body: JSON.stringify(payload)
    })
    .then(response => response.json())
    .then(data => {
@@ -122,19 +119,31 @@ document.getElementById("tax").value = result
 
         <h6 style="padding-top: 20px">ช่องเซ็นในใบเสนอราคา</h6>
         <div class="row">
-          <div class="col-12">
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" id="is_show_sig_quoter" {% if is_show_sig_quoter == 1 %}checked{% endif %}>
-              <label class="form-check-label" for="is_show_sig_quoter">แสดงช่องผู้เสนอราคา</label>
-            </div>
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" id="is_show_sig_manager" {% if is_show_sig_manager == 1 %}checked{% endif %}>
-              <label class="form-check-label" for="is_show_sig_manager">แสดงช่องผู้จัดการ</label>
-            </div>
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" id="is_show_sig_approver" {% if is_show_sig_approver == 1 %}checked{% endif %}>
-              <label class="form-check-label" for="is_show_sig_approver">แสดงช่องผู้อนุมัติสั่งซื้อ</label>
-            </div>
+          <div class="col-12 col-lg-8">
+            <table class="table table-bordered text-center align-middle" id="sig-settings">
+              <thead>
+                <tr>
+                  <th class="text-start">ช่องเซ็น</th>
+                  <th>เส้น .........</th>
+                  <th>ตำแหน่ง</th>
+                  <th>วันที่</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in sig_rows %}
+                <tr>
+                  <td class="text-start">{{ row.label }}</td>
+                  {% for item in row.items %}
+                  <td>
+                    <div class="form-check form-switch d-inline-block">
+                      <input class="form-check-input sig-flag" type="checkbox" data-field="{{ item.field }}" {% if item.checked %}checked{% endif %}>
+                    </div>
+                  </td>
+                  {% endfor %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
           </div>
         </div>
         <div style="padding-top: 25px" align="center">

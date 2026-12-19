@@ -239,8 +239,8 @@
         .sig-box:last-child {
             border-right: none;
         }
-        /* ช่องเซ็นที่ปิดจากหลังบ้าน: เป็นช่องว่างสีขาว ขนาดเท่าเดิม */
-        .sig-box.sig-hidden > * {
+        /* ส่วนของช่องเซ็นที่ปิดจากหลังบ้าน: ซ่อนแต่ยังกินพื้นที่ ขนาดช่องเท่าเดิม */
+        .sig-off {
             visibility: hidden;
         }
         .sig-line {
@@ -468,22 +468,22 @@
 
 
     <div class="signatures-container">
-        <div class="sig-box{% if is_show_sig_quoter != 1 %} sig-hidden{% endif %}"><br>
+        <div class="sig-box"><br>
             <br>
             <br>
-            <div class="sig-line"></div>
-            <div>ผู้เสนอราคา</div>
-            <div class="sig-date" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
+            <div class="sig-line{% if bill_cfg.is_show_sig_quoter != 1 %} sig-off{% endif %}"></div>
+            <div class="{% if bill_cfg.is_show_sig_quoter_title != 1 %}sig-off{% endif %}">ผู้เสนอราคา</div>
+            <div class="sig-date{% if bill_cfg.is_show_sig_quoter_date != 1 %} sig-off{% endif %}" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
         </div>
-        <div class="sig-box{% if is_show_sig_manager != 1 %} sig-hidden{% endif %}">
-            <div class="sig-line"></div>
-            <div>ผู้จัดการ</div>
-            <div class="sig-date" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
+        <div class="sig-box">
+            <div class="sig-line{% if bill_cfg.is_show_sig_manager != 1 %} sig-off{% endif %}"></div>
+            <div class="{% if bill_cfg.is_show_sig_manager_title != 1 %}sig-off{% endif %}">ผู้จัดการ</div>
+            <div class="sig-date{% if bill_cfg.is_show_sig_manager_date != 1 %} sig-off{% endif %}" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
         </div>
-        <div class="sig-box{% if is_show_sig_approver != 1 %} sig-hidden{% endif %}">
-            <div class="sig-line"></div>
-            <div>ผู้อนุมัติสั่งซื้อ</div>
-            <div class="sig-date" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
+        <div class="sig-box">
+            <div class="sig-line{% if bill_cfg.is_show_sig_approver != 1 %} sig-off{% endif %}"></div>
+            <div class="{% if bill_cfg.is_show_sig_approver_title != 1 %}sig-off{% endif %}">ผู้อนุมัติสั่งซื้อ</div>
+            <div class="sig-date{% if bill_cfg.is_show_sig_approver_date != 1 %} sig-off{% endif %}" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
         </div>
     </div>
 
