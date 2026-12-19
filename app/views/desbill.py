@@ -90,7 +90,8 @@ def setting_form_bill(request):
 
 
 
-    context = {'title': defaultTitle, 'listMenuPermission': objMenu,'bill_id':bill.bill_id,'is_show_signature':bill.is_show_signature}
+    context = {'title': defaultTitle, 'listMenuPermission': objMenu,'bill_id':bill.bill_id,'is_show_signature':bill.is_show_signature,
+               'is_show_sig_quoter':bill.is_show_sig_quoter,'is_show_sig_manager':bill.is_show_sig_manager,'is_show_sig_approver':bill.is_show_sig_approver}
             
     return render(request, 'settingdes/bill_form_create.html', context)
 
@@ -144,8 +145,12 @@ def savesettingbill(request):
     bill_id = data.get("bill_id")
     sign = data.get("is_show_signature")
 
-  
-    bill_setting.objects.filter(bill_id=bill_id).update(is_show_signature=sign)
+    fields = {'is_show_signature': sign}
+    # ช่องเซ็นใบเสนอราคา (ส่งมาเฉพาะที่มี)
+    for key in ('is_show_sig_quoter', 'is_show_sig_manager', 'is_show_sig_approver'):
+        if key in data:
+            fields[key] = 1 if str(data.get(key)) == '1' else 0
+    bill_setting.objects.filter(bill_id=bill_id).update(**fields)
     datas = {'status':'200'}
     return JsonResponse(data,safe=False)
 

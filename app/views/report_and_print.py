@@ -318,6 +318,7 @@ def register_printnoev(request, rp_id):
     rpi_price_default = items.rpi_price_total
 
     context = {'title': defaultTitle,  'data': content,'etc':obj2,'add_on':dataadd,'rpi_total':rpi_total,'is_show_signature':bill.is_show_signature,
+               'is_show_sig_quoter':bill.is_show_sig_quoter,'is_show_sig_manager':bill.is_show_sig_manager,'is_show_sig_approver':bill.is_show_sig_approver,
                'items': items, "content_regist": content_regist,'rpi_price_rpi_pri':rpi_price_rpi_pri, 'rpi_price_default': rpi_price_default, 'machine': machine, 'customer': customer,'user':users,'signa':signa,'manger':mange,'time':content.crt_date,'signama':signama}
     if content_regist.pay_type == 1:
         # ถ้าเป็นใบเสร็จอย่างย่อ

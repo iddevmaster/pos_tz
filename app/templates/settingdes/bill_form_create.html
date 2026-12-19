@@ -46,12 +46,20 @@ document.getElementById("tax").value = result
    
 }
 
+ const sigFlag = (id) => document.getElementById(id).checked ? 1 : 0;
+
  let data = await fetch('/api/savesettingbill', {
    method: 'POST',
    headers: {
        'Content-Type': 'application/json',
    },
-   body: JSON.stringify({'bill_id':bill_id,'is_show_signature':is_show_signature})
+   body: JSON.stringify({
+     'bill_id':bill_id,
+     'is_show_signature':is_show_signature,
+     'is_show_sig_quoter':sigFlag('is_show_sig_quoter'),
+     'is_show_sig_manager':sigFlag('is_show_sig_manager'),
+     'is_show_sig_approver':sigFlag('is_show_sig_approver')
+   })
    })
    .then(response => response.json())
    .then(data => {
@@ -109,6 +117,24 @@ document.getElementById("tax").value = result
 
 
   <label class="form-check-label" for="mySwitch">แสดงลายเซ็นผู้รับเงินสด</label>
+          </div>
+        </div>
+
+        <h6 style="padding-top: 20px">ช่องเซ็นในใบเสนอราคา</h6>
+        <div class="row">
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="is_show_sig_quoter" {% if is_show_sig_quoter == 1 %}checked{% endif %}>
+              <label class="form-check-label" for="is_show_sig_quoter">แสดงช่องผู้เสนอราคา</label>
+            </div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="is_show_sig_manager" {% if is_show_sig_manager == 1 %}checked{% endif %}>
+              <label class="form-check-label" for="is_show_sig_manager">แสดงช่องผู้จัดการ</label>
+            </div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="is_show_sig_approver" {% if is_show_sig_approver == 1 %}checked{% endif %}>
+              <label class="form-check-label" for="is_show_sig_approver">แสดงช่องผู้อนุมัติสั่งซื้อ</label>
+            </div>
           </div>
         </div>
         <div style="padding-top: 25px" align="center">

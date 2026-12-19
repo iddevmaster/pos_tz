@@ -41,7 +41,7 @@
 
     .page-container {
         width: 100%;
-        padding: 15mm 6mm 5mm;
+        padding: 15mm 15mm 5mm;
         margin: 0;
         box-shadow: none;
         zoom: 0.95;
@@ -66,7 +66,7 @@
             .page-container {
                 width: 210mm;
                 min-height: 297mm;
-                padding: 15mm 6mm;
+                padding: 15mm 15mm;
                 margin: 0 auto;
                 background: #ffffff;
                 box-shadow: 0 0 10px rgba(0,0,0,0.1);
@@ -238,6 +238,10 @@
         }
         .sig-box:last-child {
             border-right: none;
+        }
+        /* ช่องเซ็นที่ปิดจากหลังบ้าน: เป็นช่องว่างสีขาว ขนาดเท่าเดิม */
+        .sig-box.sig-hidden > * {
+            visibility: hidden;
         }
         .sig-line {
             border-bottom: 1px dotted #333333;
@@ -464,19 +468,19 @@
 
 
     <div class="signatures-container">
-        <div class="sig-box"><br>
+        <div class="sig-box{% if is_show_sig_quoter != 1 %} sig-hidden{% endif %}"><br>
             <br>
             <br>
             <div class="sig-line"></div>
             <div>ผู้เสนอราคา</div>
             <div class="sig-date" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
         </div>
-        <div class="sig-box">
+        <div class="sig-box{% if is_show_sig_manager != 1 %} sig-hidden{% endif %}">
             <div class="sig-line"></div>
             <div>ผู้จัดการ</div>
             <div class="sig-date" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
         </div>
-        <div class="sig-box">
+        <div class="sig-box{% if is_show_sig_approver != 1 %} sig-hidden{% endif %}">
             <div class="sig-line"></div>
             <div>ผู้อนุมัติสั่งซื้อ</div>
             <div class="sig-date" style="text-align: center;"> {{time|date:"d/m/Y"}}</div>
